@@ -27,6 +27,7 @@
 #include "asm/assembler.hpp"
 #include "asm/assembler.inline.hpp"
 #include "cds/archiveBuilder.hpp"
+#include "ci/ciEnv.hpp"
 #include "ci/ciValueKlass.hpp"
 #include "code/aotCodeCache.hpp"
 #include "code/compiledIC.hpp"
@@ -4318,11 +4319,11 @@ void MacroAssembler::lookup_interface_method(Register recv_klass,
     // Adjust recv_klass by scaled itable_index, so we can free itable_index.
     assert(itableMethodEntry::size() * wordSize == wordSize, "adjust the scaling in the code below");
     if (itable_index.is_register()) {
-      slli(t0, itable_index.as_register(), 3);
+      shift_left_add(recv_klass, itable_index.as_register(), recv_klass, 3, t0);
     } else {
       mv(t0, itable_index.as_constant() << 3);
+      add(recv_klass, recv_klass, t0);
     }
-    add(recv_klass, recv_klass, t0);
     if (itentry_off) {
       add(recv_klass, recv_klass, itentry_off);
     }
@@ -5689,7 +5690,7 @@ void MacroAssembler::load_byte_map_base(Register reg) {
 void MacroAssembler::load_aotrc_address(Register reg, address a) {
 #if INCLUDE_CDS
   assert(AOTRuntimeConstants::contains(a), "address out of range for data area");
-  if (AOTCodeCache::is_on_for_dump()) {
+  if (ciEnv::current()->is_aot_compile()) {
     // all aotrc field addresses should be registered in the AOTCodeCache address table
     la(reg, ExternalAddress(a));
   } else {
